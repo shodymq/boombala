@@ -572,9 +572,10 @@ async function rpcCore(request: NextRequest, marks: { op: string; sessionMs: num
       case "requests.confirm": throw new ConflictError("use_calendar_flow");
       case "catalog": return Response.json({ packages: await listPackages(pool), rooms: await listRooms(pool), slots: await listSlots(pool) });
       case "calendar.catalog": return Response.json(await bookingCatalog(pool), { headers: { "Cache-Control": "no-store" } });
-      case "calendar.timeline": return Response.json(await bookingTimeline(pool, parseDate(input.date)), { headers: { "Cache-Control": "no-store" } });
+      // Both operations return customer data, so they require the calendar's permission like `calendar.view` does.
+      case "calendar.timeline": if (!can(session.user.role, "bookings.manage")) throw new ForbiddenError(); return Response.json(await bookingTimeline(pool, parseDate(input.date)), { headers: { "Cache-Control": "no-store" } });
       case "calendar.leads": { const leads = await listLeads(pool, actor, {}); return Response.json({ items: leads.map((l) => ({ id: l.id, type: "birthday_request", status: l.status, phone: l.phone, customerName: l.name, createdAt: l.createdAt.toISOString(), requestedDate: l.requestedDate, branch: { id: "almaty" } })), total: leads.length }); }
-      case "calendar.lead": { const state = await calendarLeadState(pool, text(input.id, 80)); if (!state) throw new NotFoundError(); return Response.json(state); }
+      case "calendar.lead": { if (!can(session.user.role, "bookings.manage")) throw new ForbiddenError(); const state = await calendarLeadState(pool, text(input.id, 80)); if (!state) throw new NotFoundError(); return Response.json(state, { headers: { "Cache-Control": "no-store" } }); }
       case "booking.request": return Response.json(await bridgeCreateRequest(pool, session, input));
       case "booking.payment": return Response.json(await bridgePayment(pool, session, input));
       case "booking.confirm": return Response.json(await bridgeConfirm(pool, session, input));
