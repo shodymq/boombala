@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { after, before, describe, it } from "node:test";
 import { createSession } from "../src/core/session.ts";
@@ -16,7 +17,7 @@ const PHONE = "+77000000001";
 describe("bridge operations that carry customer data are closed to roles without the permission", () => {
   let db: TestDb;
   let call: (token: string, op: string, input: Record<string, unknown>) => Promise<{ status: number; text: string }>;
-  const tokens: Record<"editor" | "manager", string> = { editor: "", manager: "" };
+  const tokens: Record<"editor" | "manager" | "owner", string> = { editor: "", manager: "", owner: "" };
   let lead: string;
   let contact: string;
   const date = "2099-05-05";
@@ -32,7 +33,7 @@ describe("bridge operations that carry customer data are closed to roles without
       const response = await bridgeRpc(new Request("http://bridge.local/api/bridge/rpc", { method: "POST", headers: { "x-crm-service-token": process.env.CRM_SERVICE_TOKEN!, authorization: `Bearer ${token}`, "content-type": "application/json" }, body }) as never);
       return { status: response.status, text: await response.text() };
     };
-    for (const role of ["editor", "manager"] as const) {
+    for (const role of ["editor", "manager", "owner"] as const) {
       const user = await makeUser(db.pool, role);
       tokens[role] = (await createSession(db.pool, user.id)).token;
     }
@@ -65,11 +66,41 @@ describe("bridge operations that carry customer data are closed to roles without
     }
   });
 
-  it("a manager still reads the calendar's two operations", async () => {
-    for (const [op, input] of [["calendar.lead", { id: lead }], ["calendar.timeline", { date }]] as Array<[string, Record<string, unknown>]>) {
-      const r = await call(tokens.manager, op, input);
-      assert.equal(r.status, 200, op);
-      assert.ok(r.text.includes(NAME), op);
+  it("a manager and the owner still read the calendar's two operations", async () => {
+    for (const who of ["manager", "owner"] as const) {
+      for (const [op, input] of [["calendar.lead", { id: lead }], ["calendar.timeline", { date }]] as Array<[string, Record<string, unknown>]>) {
+        const r = await call(tokens[who], op, input);
+        assert.equal(r.status, 200, `${who} ${op}`);
+        assert.ok(r.text.includes(NAME), `${who} ${op}`);
+      }
+    }
+  });
+
+  // Every operation the dispatcher knows is found in the source, so a NEW operation is closed to the editor by default: it
+  // must either check a permission or be added, on purpose, to the short list of operations an editor may use.
+  const EDITOR_MAY = new Set(["dashboard", "catalog", "calendar.catalog", "legal.published", "news.list", "news.images"]);
+  const source = readFileSync(new URL("../src/server/legacy-bridge.ts", import.meta.url), "utf8");
+  const dispatcher = source.slice(source.indexOf("switch (op)"));
+  const allOperations = [...new Set([...dispatcher.matchAll(/case "([A-Za-z]+(?:\.[A-Za-z]+)+|catalog|dashboard)"/g)].map((m) => m[1]))];
+
+  it("the audit really sees the dispatcher (it is not vacuous)", () => {
+    assert.ok(allOperations.length >= 50, `found ${allOperations.length}`);
+    for (const op of ["calendar.lead", "calendar.timeline", "contacts.get", "users.create", "audit.list", "booking.confirm", "dashboard"]) assert.ok(allOperations.includes(op), op);
+  });
+
+  it("an editor never gets a 200 from any operation outside its short list, and the listed ones carry no customer data", async () => {
+    const withInput = new Map(operations());
+    for (const op of allOperations) {
+      const r = await call(tokens.editor, op, withInput.get(op) ?? {});
+      if (EDITOR_MAY.has(op)) {
+        assert.ok(!r.text.includes(NAME) && !r.text.includes(PHONE), op);
+      } else {
+        assert.notEqual(r.status, 200, `editor reached ${op}`);
+      }
+    }
+    for (const op of EDITOR_MAY) {
+      const r = await call(tokens.editor, op, {});
+      assert.ok(!r.text.includes(NAME) && !r.text.includes(PHONE), op);
     }
   });
 });
