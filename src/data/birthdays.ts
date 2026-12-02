@@ -85,6 +85,7 @@ function build(id: PackageId, sortOrder: number): BirthdayPackage {
     workshop,
     challengeIncluded: raw.challenge,
     welcome: raw.welcome,
+    pinata: raw.pinata,
     invitation: raw.invitation,
     photo: raw.photo,
     figures: raw.figures as BirthdayPackage["figures"],

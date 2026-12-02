@@ -359,6 +359,8 @@
 
 .so-catalog-meta dd,
 .so-system-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--so-ink);
   font-size: 11px;

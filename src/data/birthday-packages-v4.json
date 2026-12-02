@@ -24,6 +24,7 @@
       "workshop": null,
       "challenge": false,
       "welcome": false,
+      "pinata": false,
       "invitation": false,
       "photo": false,
       "figures": "included",
@@ -43,6 +44,7 @@
       "workshop": null,
       "challenge": true,
       "welcome": false,
+      "pinata": false,
       "invitation": false,
       "photo": false,
       "figures": "included",
@@ -62,6 +64,7 @@
       "workshop": "premium",
       "challenge": true,
       "welcome": true,
+      "pinata": true,
       "invitation": true,
       "photo": true,
       "figures": "not_included",
@@ -297,7 +300,7 @@
           {
             "title": "Грандиозный финал",
             "minutes": 15,
-            "detail": "Фото с именинником",
+            "detail": "Большая праздничная пиньята с угощениями · Фото с именинником",
             "pick": 0,
             "options": [],
             "finale": true
@@ -532,7 +535,7 @@
           {
             "title": "АЙРЫҚША ФИНАЛ",
             "minutes": 15,
-            "detail": "Туған күн иесімен фото",
+            "detail": "Тәттісі бар пиньята · Туған күн иесімен фото",
             "pick": 0,
             "options": [],
             "finale": true

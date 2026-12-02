@@ -60,6 +60,7 @@ export function ComparisonMatrix({ packages, locale }: { packages: BirthdayPacka
     { label: ui.rowAdults, value: (p) => ui.adultsValue(p.adultsIncluded) },
     { label: ui.rowInvitation, value: (p) => yesNo(p.invitation) },
     { label: ui.rowPhoto, value: (p) => yesNo(p.photo) },
+    { label: ui.rowPinata, value: (p) => yesNo(p.pinata) },
   ];
 
   return (

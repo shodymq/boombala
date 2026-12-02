@@ -45,11 +45,12 @@ describe("Pricing V4: the packages on sale", () => {
     for (const retired of RETIRED_PACKAGE_IDS) assert.equal(isPackageId(retired), false, `${retired} is not on sale`);
   });
 
-  it("does not advertise piñata in either locale or in the comparison labels", () => {
-    const publicPackageCopy = JSON.stringify(birthdayPackages);
-    const comparisonCopy = JSON.stringify(BIRTHDAYS_UI);
-    assert.equal(/пиньят|pinata|piñata/i.test(publicPackageCopy), false);
-    assert.equal(/пиньят|pinata|piñata/i.test(comparisonCopy), false);
+  it("preserves the live #70 piñata offer in both locales", () => {
+    assert.deepEqual(birthdayPackages.map((pkg) => pkg.pinata), [false, false, true]);
+    for (const locale of ["ru", "kk"]) {
+      assert.match(JSON.stringify(birthdayPackages[2].copy[locale]), /пиньят/i);
+      assert.match(BIRTHDAYS_UI[locale].rowPinata, /пиньят/i);
+    }
   });
 });
 

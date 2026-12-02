@@ -58,6 +58,7 @@ export interface BirthdayPackage {
   workshop: "standard" | "premium" | null;
   challengeIncluded: boolean;
   welcome: boolean;
+  pinata: boolean;
   invitation: boolean;
   photo: boolean;
   figures: FiguresStatus;

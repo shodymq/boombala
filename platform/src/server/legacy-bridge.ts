@@ -117,12 +117,22 @@ export function assertBridgeService(request: Request): void {
   if (!constantTimeEquals(supplied, serviceToken())) throw new BridgeHttpError(401, "bridge_unauthorized");
 }
 
-export function jsonError(error: unknown): Response {
+export function jsonError(error: unknown, operation?: string): Response {
   if (error instanceof BridgeHttpError) return Response.json({ error: error.code }, { status: error.status, headers: { "Cache-Control": "no-store" } });
-  if (error instanceof ValidationError) return Response.json({ error: "invalid" }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  if (error instanceof ValidationError) {
+    const allowed = ["outside_working_hours", "full_hour_required", "birthday_prepayment_required"];
+    const code = operation?.startsWith("booking.") ? Object.values(error.fields).find((value) => allowed.includes(value)) ?? "invalid" : "invalid";
+    return Response.json({ error: code }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  }
   if (error instanceof ForbiddenError) return Response.json({ error: "forbidden" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (error instanceof NotFoundError) return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   if (error instanceof ConflictError) return Response.json({ error: error.message }, { status: 409, headers: { "Cache-Control": "no-store" } });
+  if (["booking.confirm", "booking.block", "booking.reschedule"].includes(operation ?? "") && error && typeof error === "object") {
+    const pg = error as { code?: string; constraint?: string; message?: string };
+    if (pg.code === "23P01" && pg.constraint === "slot_reservations_active_occupancy_interval_excl") return Response.json({ error: "slot_taken" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    if (pg.code === "23505" && pg.constraint === "slot_reservations_active_lead_idx") return Response.json({ error: "lead_already_booked" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    if (pg.code === "23000" && pg.message?.startsWith("slot_started:")) return Response.json({ error: "start_in_past" }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  }
   console.error("[legacy-bridge] internal error", error instanceof Error ? error.name : "non-error");
   return Response.json({ error: "bridge_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
 }
@@ -796,8 +806,8 @@ async function rpcCore(request: NextRequest, marks: { op: string; sessionMs: num
       // The legacy slot-confirmation writer is deliberately unavailable in bridge mode.
       // Booking confirmation must go through payment -> interval reservation -> read-after-write.
       case "requests.confirm": throw new ConflictError("use_calendar_flow");
-      case "catalog": return Response.json({ packages: await listPackages(pool), rooms: await listRooms(pool), slots: await listSlots(pool) });
-      case "calendar.catalog": return Response.json(await bookingCatalog(pool), { headers: { "Cache-Control": "no-store" } });
+      case "catalog": { if (!can(actor.role, "catalog.view")) throw new ForbiddenError(); return Response.json({ packages: await listPackages(pool), rooms: await listRooms(pool), slots: await listSlots(pool) }); }
+      case "calendar.catalog": { if (!can(actor.role, "bookings.manage")) throw new ForbiddenError(); return Response.json(await bookingCatalog(pool), { headers: { "Cache-Control": "no-store" } }); }
       case "calendar.timeline": return Response.json(await bookingTimeline(pool, session, parseDate(input.date)), { headers: { "Cache-Control": "no-store" } });
       case "operations.overview": return Response.json(await operationsOverview(pool, session, input.dates), { headers: { "Cache-Control": "no-store" } });
       case "sheets.status": {
@@ -805,7 +815,7 @@ async function rpcCore(request: NextRequest, marks: { op: string; sessionMs: num
         return Response.json(await getLatestSheetSyncStatus(pool), { headers: { "Cache-Control": "no-store" } });
       }
       case "calendar.leads": { const leads = await listLeads(pool, actor, {}); return Response.json({ items: leads.map((l) => ({ id: l.id, type: "birthday_request", status: l.status, phone: l.phone, customerName: l.name, createdAt: l.createdAt.toISOString(), requestedDate: l.requestedDate, branch: { id: "almaty" } })), total: leads.length }); }
-      case "calendar.lead": { const state = await calendarLeadState(pool, text(input.id, 80)); if (!state) throw new NotFoundError(); return Response.json(state); }
+      case "calendar.lead": { if (!can(actor.role, "requests.manage") || !can(actor.role, "bookings.manage")) throw new ForbiddenError(); const state = await calendarLeadState(pool, text(input.id, 80)); if (!state) throw new NotFoundError(); return Response.json(state); }
       case "booking.request": return Response.json(await bridgeCreateRequest(pool, session, input));
       case "booking.payment": return Response.json(await bridgePayment(pool, session, input));
       case "booking.confirm": return Response.json(await bridgeConfirm(pool, session, input));
@@ -866,6 +876,6 @@ async function rpcCore(request: NextRequest, marks: { op: string; sessionMs: num
       default: throw new BridgeHttpError(404, "operation_not_allowed");
     }
   } catch (error) {
-    return jsonError(error);
+    return jsonError(error, marks.op);
   }
 }

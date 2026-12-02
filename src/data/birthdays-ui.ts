@@ -52,6 +52,7 @@ export interface BirthdaysUi {
   rowWorkshop: string;
   rowChallenge: string;
   rowFigures: string;
+  rowPinata: string;
   rowInvitation: string;
   rowPhoto: string;
   rowPriceRegular: string;
@@ -166,6 +167,7 @@ export const BIRTHDAYS_UI: Record<Locale, BirthdaysUi> = {
     rowWorkshop: "Мастер-класс на выбор",
     rowChallenge: "Челлендж на выбор",
     rowFigures: "Фигурки из шариков каждому",
+    rowPinata: "Пиньята с угощениями",
     rowInvitation: "Персональное онлайн-приглашение",
     rowPhoto: "Фото с именинником",
     rowPriceRegular: "Выходные, ₸",
@@ -303,6 +305,7 @@ export const BIRTHDAYS_UI: Record<Locale, BirthdaysUi> = {
     rowWorkshop: "Шеберлік сабағы таңдау бойынша",
     rowChallenge: "Челлендж таңдау бойынша",
     rowFigures: "Әр балаға шардан мүсіншелер",
+    rowPinata: "Тәттісі бар пиньята",
     rowInvitation: "Жеке онлайн-шақырту",
     rowPhoto: "Туған күн иесімен фото",
     rowPriceRegular: "Демалыс күндері, ₸",
