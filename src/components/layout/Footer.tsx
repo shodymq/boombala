@@ -9,6 +9,7 @@ import { Container } from "@/components/ui/Container";
 export function Footer({ locale = "ru" }: { locale?: Locale }) {
   const { homeLink, infoLinks, legalLinks, pageLinks } = navFor(locale);
   const ui = shellUi[locale];
+  const privacyLink = legalLinks.find((l) => l.href === "/privacy");
   return (
     <footer className="bg-grape-900 text-grape-100">
       <Container className="grid gap-10 py-12 md:grid-cols-[1.2fr_2fr] md:py-16">
@@ -36,7 +37,7 @@ export function Footer({ locale = "ru" }: { locale?: Locale }) {
             <ul className="grid gap-1">
               {[homeLink, ...pageLinks].map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="inline-block py-1.5 text-base transition-colors hover:text-white">
+                  <Link href={item.href} className="inline-flex min-h-11 items-center py-1 text-base transition-colors hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -49,7 +50,7 @@ export function Footer({ locale = "ru" }: { locale?: Locale }) {
             <ul className="grid gap-1">
               {infoLinks.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="inline-block py-1.5 text-base transition-colors hover:text-white">
+                  <Link href={item.href} className="inline-flex min-h-11 items-center py-1 text-base transition-colors hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -62,7 +63,7 @@ export function Footer({ locale = "ru" }: { locale?: Locale }) {
             <ul className="grid gap-1">
               {legalLinks.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="inline-block py-1.5 text-base transition-colors hover:text-white">
+                  <Link href={item.href} className="inline-flex min-h-11 items-center py-1 text-base transition-colors hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -76,7 +77,7 @@ export function Footer({ locale = "ru" }: { locale?: Locale }) {
               href={siteConfig.contacts.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 py-1.5 text-base transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center gap-2 py-1 text-base transition-colors hover:text-white"
             >
               <InstagramLogo size={22} weight="bold" aria-hidden="true" />
               {siteConfig.contacts.instagramHandle}
@@ -87,8 +88,8 @@ export function Footer({ locale = "ru" }: { locale?: Locale }) {
       <div className="border-t border-white/10">
         <Container className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-24 pt-5 text-sm text-grape-200 min-[1080px]:pb-5">
           <span>© 2026 Boom Bala, {siteConfig.city}</span>
-          <Link href="/privacy" className="py-1 underline decoration-grape-200/50 underline-offset-4 transition-colors hover:text-white">
-            Политика конфиденциальности
+          <Link href="/privacy" className="inline-flex min-h-11 items-center underline decoration-grape-200/50 underline-offset-4 transition-colors hover:text-white">
+            {privacyLink?.label ?? "Политика конфиденциальности"}
           </Link>
         </Container>
       </div>
