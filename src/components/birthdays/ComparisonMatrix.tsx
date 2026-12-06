@@ -4,8 +4,8 @@ import { formatNumber } from "@/lib/format";
 import { BIRTHDAYS_UI } from "@/data/birthdays-ui";
 import { formatDuration } from "./shared";
 
-const cell = "px-1 py-3 text-center align-middle md:px-4";
-const label = "sticky left-0 z-10 bg-grape-800 px-2 py-3 text-left text-sm font-semibold leading-snug text-white md:px-6 md:text-base";
+const cell = "px-2 py-3 text-center align-middle break-words [overflow-wrap:anywhere] md:px-4";
+const label = "sticky left-0 z-10 bg-grape-800 px-2.5 py-3 text-left text-sm font-semibold leading-snug text-white break-words [overflow-wrap:anywhere] md:px-6 md:text-base";
 
 /** Boom is the flagship: the whole column is a light yellow strip with dark text (tokens: sun-100 / grape-900). */
 const flagshipCell = (isFlagship: boolean) => (isFlagship ? "bg-sun-100 text-grape-900" : "");
@@ -65,7 +65,7 @@ export function ComparisonMatrix({ packages, locale }: { packages: BirthdayPacka
 
   return (
     <div className="max-w-[60rem] overflow-x-auto border-y-2 border-white/30" data-testid="comparison">
-      <table className="w-full min-w-[18rem] table-fixed border-collapse text-left">
+      <table className="w-full min-w-[27rem] table-fixed border-collapse text-left">
         <caption className="sr-only">{ui.compareCaption}</caption>
         <thead>
           <tr className="border-b border-white/30">

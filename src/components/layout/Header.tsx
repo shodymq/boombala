@@ -184,7 +184,7 @@ export function Header({ locale = "ru" }: { locale?: Locale }) {
               </span>
             </Link>
 
-            <p className="mx-3.5 mb-1 mt-3 font-display text-xs font-extrabold uppercase tracking-[0.14em] text-grape-600">Разделы</p>
+            <p className="mx-3.5 mb-1 mt-3 font-display text-xs font-extrabold uppercase tracking-[0.14em] text-grape-600">{ui.sections}</p>
             <ul>
               {pageLinks.map((item) => {
                 const active = isCurrentPage(item.href, pathname);
@@ -202,7 +202,7 @@ export function Header({ locale = "ru" }: { locale?: Locale }) {
               })}
             </ul>
 
-            <p className="mx-3.5 mb-2 mt-3 font-display text-xs font-extrabold uppercase tracking-[0.14em] text-grape-600">Быстро найти</p>
+            <p className="mx-3.5 mb-2 mt-3 font-display text-xs font-extrabold uppercase tracking-[0.14em] text-grape-600">{ui.quick}</p>
             <ul className="grid grid-cols-2 gap-2 px-1.5">
               {infoLinks.map((item) => (
                 <li key={item.href}>
@@ -217,7 +217,7 @@ export function Header({ locale = "ru" }: { locale?: Locale }) {
               ))}
             </ul>
 
-            <div className="px-1.5 pt-4">
+            <div className="sticky bottom-0 -mx-2 mt-3 border-t border-line bg-paper px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
               <button
                 type="button"
                 onClick={() => book("mobile-menu")}

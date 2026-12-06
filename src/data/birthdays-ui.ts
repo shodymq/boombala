@@ -26,6 +26,7 @@ export interface BirthdaysUi {
   choiceNote: string;
   statKids: string;
   statProgramme: string;
+  statAnimatorOne: string;
   statAnimators: string;
   statAnimatorsChoice: string;
   chooseN: (n: number) => string;
@@ -137,6 +138,7 @@ export const BIRTHDAYS_UI: Record<Locale, BirthdaysUi> = {
     choiceNote: "1 на выбор",
     statKids: "детей",
     statProgramme: "программа",
+    statAnimatorOne: "аниматор",
     statAnimators: "аниматора",
     statAnimatorsChoice: "аниматора на выбор",
     chooseN: (n) => (n === 1 ? "1 на выбор" : `${n} на выбор`),
@@ -275,6 +277,7 @@ export const BIRTHDAYS_UI: Record<Locale, BirthdaysUi> = {
     choiceNote: "1 таңдау бойынша",
     statKids: "бала",
     statProgramme: "бағдарлама",
+    statAnimatorOne: "аниматор",
     statAnimators: "аниматор",
     statAnimatorsChoice: "аниматор таңдау бойынша",
     chooseN: (n) => (n === 1 ? "1 таңдау бойынша" : `${n} таңдау бойынша`),
@@ -354,7 +357,7 @@ export const BIRTHDAYS_UI: Record<Locale, BirthdaysUi> = {
       },
       {
         title: "Ересектер",
-        text: "Үш сопровождающий ересектің кіруі BOOM BALA PARTY-ге кіреді. Басқа пакеттер балаларға және туған күн иесіне арналған; қосымша ересектерді менеджер бөлек есептейді.",
+        text: "Үш еріп жүретін ересектің кіруі BOOM BALA PARTY-ге кіреді. Басқа пакеттер балаларға және туған күн иесіне арналған; қосымша ересектерді менеджер бөлек есептейді.",
       },
       {
         title: "Шоу, шеберлік сабағы және челлендж",

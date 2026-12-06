@@ -69,7 +69,7 @@ export function StatStrip({ pkg, ui, tone = "light" }: { pkg: BirthdayPackage; u
   const cells = [
     { value: String(pkg.kidsIncluded), label: ui.statKids },
     { value: formatDuration(pkg.durationMinutes, ui), label: ui.statProgramme },
-    { value: String(pkg.animators), label: pkg.animatorsSelectable ? ui.statAnimatorsChoice : ui.statAnimators },
+    { value: String(pkg.animators), label: pkg.animatorsSelectable ? ui.statAnimatorsChoice : pkg.animators === 1 ? ui.statAnimatorOne : ui.statAnimators },
   ];
   return (
     <dl className={`mt-5 grid grid-cols-3 gap-2 rounded-3xl p-3 text-center ${box}`} data-testid="stat-strip">
