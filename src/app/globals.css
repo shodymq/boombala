@@ -55,6 +55,7 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -152,7 +153,7 @@ dialog.sheet::backdrop {
 }
 /* Secondary actions fold away on very short screens (landscape) and while the on-screen keyboard is up (data-kb, set by Sheet). */
 .sheet-show-compact { display: none; }
-@media (max-height: 520px) {
+@media (max-height: 600px) {
   .sheet-hide-compact { display: none; }
   .sheet-show-compact { display: block; }
 }

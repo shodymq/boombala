@@ -97,8 +97,8 @@ export function RoomsGallery({ rooms, locale }: { rooms: BirthdayRoom[]; locale:
     // The booking form opens only after this dialog is gone (no stacked modals).
     const room = pendingLead.current;
     pendingLead.current = null;
-    if (room) window.setTimeout(() => openLead({ room, package: selectedPackage ?? undefined, source: "room-gallery" }), 0);
-  }, [openLead, selectedPackage, stopVideo]);
+    if (room) window.setTimeout(() => openLead({ room, package: selectedPackage ?? undefined, source: "room-gallery", locale }), 0);
+  }, [locale, openLead, selectedPackage, stopVideo]);
 
   const close = useCallback(() => {
     const d = dialogRef.current;

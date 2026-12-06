@@ -103,7 +103,7 @@ export function FlagshipDetail({ pkg, locale }: { pkg: BirthdayPackage; locale: 
         </div>
         <p className="mt-6 text-sm text-grape-800/80">{ui.flagshipNoteCake}</p>
 
-        <LeadButton variant="primary" package={pkg.id} source="package-boom-bala-party" className="mt-8 w-full sm:w-auto">
+        <LeadButton variant="primary" package={pkg.id} source="package-boom-bala-party" locale={locale} className="mt-8 w-full sm:w-auto">
           {ui.heroCta}
         </LeadButton>
       </Container>
