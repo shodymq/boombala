@@ -1,11 +1,20 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { InstagramLogo } from "@phosphor-icons/react/dist/ssr";
+import { usePathname } from "next/navigation";
+import { InstagramLogo } from "@phosphor-icons/react";
 import { siteConfig } from "@/services/config";
-import { homeLink, infoLinks, pageLinks } from "@/lib/nav";
+import { navFor, shellUi } from "@/lib/nav";
 import { Container } from "@/components/ui/Container";
+import type { Locale } from "@/types/birthdays-v4";
 
-export function Footer() {
+export function Footer({ locale: propLocale }: { locale?: Locale } = {}) {
+  const pathname = usePathname();
+  const locale: Locale = propLocale ?? (pathname?.startsWith("/kk") ? "kk" : "ru");
+  const { homeLink, pageLinks, infoLinks } = navFor(locale);
+  const ui = shellUi[locale];
+
   return (
     <footer className="bg-grape-900 text-grape-100">
       <Container className="grid gap-10 py-12 md:grid-cols-[1.2fr_2fr] md:py-16">
@@ -19,22 +28,22 @@ export function Footer() {
             className="-ml-2 h-auto w-[168px] select-none"
           />
           <p className="mt-5 max-w-[34ch] text-base leading-relaxed text-grape-200">
-            Бум Бала (Boom Bala) — детский игровой и развлекательный центр в {siteConfig.city}.
+            {ui.footerTagline} {siteConfig.city}.
           </p>
           <address className="mt-4 text-base not-italic leading-relaxed text-grape-200">
-            Адрес: {siteConfig.location.street}
+            {ui.footerAddressLabel} {siteConfig.location.street}
             <br />
             {siteConfig.location.mall}, {siteConfig.location.floor}
           </address>
         </div>
 
         <div className="grid grid-cols-2 gap-8 min-[1200px]:grid-cols-3">
-          <nav aria-label="Страницы сайта">
-            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">Страницы</p>
+          <nav aria-label={ui.footerPagesNav}>
+            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">{ui.footerPagesTitle}</p>
             <ul className="grid gap-1">
               {[homeLink, ...pageLinks].map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="inline-block py-1.5 text-base transition-colors hover:text-white">
+                  <Link href={item.href} className="inline-flex min-h-11 items-center py-2 text-base transition-colors hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -42,12 +51,12 @@ export function Footer() {
             </ul>
           </nav>
 
-          <nav aria-label="Информация на главной">
-            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">Информация</p>
+          <nav aria-label={ui.footerInfoNav}>
+            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">{ui.footerInfoTitle}</p>
             <ul className="grid gap-1">
               {infoLinks.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="inline-block py-1.5 text-base transition-colors hover:text-white">
+                  <Link href={item.href} className="inline-flex min-h-11 items-center py-2 text-base transition-colors hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -56,12 +65,12 @@ export function Footer() {
           </nav>
 
           <div className="col-span-2 min-[1200px]:col-span-1">
-            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">Мы в соцсетях</p>
+            <p className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.14em] text-sun-400">{ui.footerSocialTitle}</p>
             <a
               href={siteConfig.contacts.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 py-1.5 text-base transition-colors hover:text-white"
+              className="inline-flex min-h-11 items-center gap-2 py-2 text-base transition-colors hover:text-white"
             >
               <InstagramLogo size={22} weight="bold" aria-hidden="true" />
               {siteConfig.contacts.instagramHandle}
@@ -72,8 +81,8 @@ export function Footer() {
       <div className="border-t border-white/10">
         <Container className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-24 pt-5 text-sm text-grape-200 min-[1080px]:pb-5">
           <span>© 2026 Boom Bala, {siteConfig.city}</span>
-          <Link href="/privacy" className="py-1 underline decoration-grape-200/50 underline-offset-4 transition-colors hover:text-white">
-            Политика конфиденциальности
+          <Link href="/privacy" className="inline-flex min-h-11 items-center py-2 underline decoration-grape-200/50 underline-offset-4 transition-colors hover:text-white">
+            {ui.footerPrivacy}
           </Link>
         </Container>
       </div>

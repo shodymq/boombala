@@ -67,7 +67,7 @@ export function PackageDetail({ pkg, locale }: { pkg: BirthdayPackage; locale: L
 
               <StatStrip pkg={pkg} ui={ui} />
 
-              <LeadButton variant="primary" package={pkg.id} source={`package-${pkg.id}`} className="mt-8 w-full sm:w-auto">
+              <LeadButton variant="primary" package={pkg.id} source={`package-${pkg.id}`} locale={locale} className="mt-8 w-full sm:w-auto">
                 {ui.heroCta}
               </LeadButton>
             </Reveal>

@@ -41,23 +41,23 @@ export async function BirthdaysPage({ locale }: { locale: Locale }) {
             </p>
             <h1
               id="birthdays-hero"
-              className="mt-4 font-display text-[2.75rem] font-black leading-[1.02] tracking-tight text-grape-800 sm:text-6xl lg:text-[4.25rem] xl:text-[5.25rem]"
+              className="mt-4 font-display text-[2.35rem] font-black leading-[1.04] tracking-tight text-grape-800 sm:text-6xl lg:text-[4.25rem] xl:text-[5.25rem]"
             >
               {ui.heroTitle[0]}
               <br />
-              {ui.heroTitle[1]}
+              <span className="whitespace-nowrap">{ui.heroTitle[1]}</span>
             </h1>
             <p className="mt-6 max-w-[34ch] text-lg leading-relaxed text-muted md:text-xl">{ui.heroLead}</p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap lg:flex-col lg:items-start xl:flex-row">
-              <LeadButton variant="primary" source="birthdays-hero" className="w-full sm:w-auto">
+              <LeadButton variant="primary" source="birthdays-hero" locale={locale} className="w-full sm:w-auto">
                 {ui.heroCta}
               </LeadButton>
               <ButtonLink href="#compare" variant="outline" className="w-full sm:w-auto">
                 {ui.heroCompare}
               </ButtonLink>
             </div>
-            <p className="mt-6 text-sm">
-              <Link href={otherLocale} hrefLang={locale === "kk" ? "ru" : "kk"} className="font-semibold text-grape-700 underline decoration-sun-400 decoration-2 underline-offset-4">
+            <p className="mt-4 text-sm">
+              <Link href={otherLocale} hrefLang={locale === "kk" ? "ru" : "kk"} className="inline-flex min-h-11 items-center font-semibold text-grape-700 underline decoration-sun-400 decoration-2 underline-offset-4">
                 {ui.langSwitchText}
               </Link>
             </p>

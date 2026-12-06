@@ -1,17 +1,20 @@
 "use client";
 
 import { BOOKING_SLOTS } from "@/lib/lead";
+import { LEAD_UI } from "@/components/lead/leadCopy";
+import type { Locale } from "@/types/birthdays-v4";
 
 /**
  * Preferred time of the party, shown while the availability calendar is OFF (NEXT_PUBLIC_BOOKING_CALENDAR is not "1").
  * It reads nothing and claims nothing: no free rooms, no free dates, no prices. It only records a wish that the enquiry
  * carries to the manager, who confirms availability. The full AvailabilityPanel replaces it once the CRM is connected.
  */
-export function PreferredTime({ slot, onSlot }: { slot: string; onSlot: (id: string) => void }) {
+export function PreferredTime({ slot, onSlot, locale = "ru" }: { slot: string; onSlot: (id: string) => void; locale?: Locale }) {
+  const ui = LEAD_UI[locale];
   return (
     <div className="grid gap-2 rounded-2xl border-2 border-grape-200 bg-grape-50 p-4" data-testid="preferred-time">
-      <p className="font-display text-sm font-extrabold text-grape-800">Предпочитаемое время <span className="font-medium text-muted">(по желанию)</span></p>
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Предпочитаемое время">
+      <p className="font-display text-sm font-extrabold text-grape-800">{ui.preferredTimeLabel} <span className="font-medium text-muted">{ui.optional}</span></p>
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={ui.preferredTimeLabel}>
         {BOOKING_SLOTS.map((s) => (
           <button
             key={s.id}
@@ -26,7 +29,7 @@ export function PreferredTime({ slot, onSlot }: { slot: string; onSlot: (id: str
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted">Желаемое время. Менеджер подтвердит доступность.</p>
+      <p className="text-xs text-muted">{ui.preferredTimeNote}</p>
     </div>
   );
 }

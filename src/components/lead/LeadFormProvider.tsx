@@ -1,11 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { Sheet } from "@/components/ui/Sheet";
 import { LeadForm } from "./LeadForm";
 import { trackBirthday } from "@/lib/funnel";
 import type { LeadPackage } from "@/lib/lead";
 import { rememberScroll } from "@/lib/scroll-restore";
+import type { Locale } from "@/types/birthdays-v4";
 import { useSelectedPackage } from "./SelectedPackage";
 
 interface OpenOptions {
@@ -14,6 +16,8 @@ interface OpenOptions {
   room?: string;
   /** Where the click came from, for analytics (e.g. "hero", "package-row"). */
   source?: string;
+  /** Interface locale for the lead form ("ru" or "kk"). */
+  locale?: Locale;
 }
 
 interface LeadFormContextValue {
@@ -33,10 +37,12 @@ export function LeadFormProvider({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const restoreScroll = useRef<(() => void) | null>(null);
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [session, setSession] = useState(0); // remount the form on each open
   const [initialPackage, setInitialPackage] = useState<LeadPackage>("undecided");
   const [initialRoom, setInitialRoom] = useState("");
+  const [locale, setLocale] = useState<Locale>("ru");
   const { setSelected } = useSelectedPackage();
 
   const open = useCallback((options: OpenOptions = {}) => {
@@ -46,6 +52,7 @@ export function LeadFormProvider({ children }: { children: ReactNode }) {
     // Remember the package this visit asked for, so later CTAs (header, sticky bar) open with it.
     if (options.package) setSelected(options.package);
     setInitialRoom(options.room ?? "");
+    setLocale(options.locale ?? (pathname?.startsWith("/kk") ? "kk" : "ru"));
     setSession((n) => n + 1);
     setIsOpen(true);
     trackBirthday("birthday_lead_form_open", {
@@ -53,7 +60,7 @@ export function LeadFormProvider({ children }: { children: ReactNode }) {
       room_id: options.room ?? "",
       cta_source: options.source ?? "unknown",
     });
-  }, [setSelected]);
+  }, [pathname, setSelected]);
 
   // Idempotent: called by our own close buttons and by the native "close" event (Escape).
   const finish = useCallback(() => {
@@ -102,7 +109,7 @@ export function LeadFormProvider({ children }: { children: ReactNode }) {
     <LeadFormContext.Provider value={value}>
       {children}
       <Sheet ref={dialogRef} labelledBy="lead-title" onBackdrop={close}>
-        {isOpen ? <LeadForm key={session} initialPackage={initialPackage} initialRoom={initialRoom} onClose={close} /> : null}
+        {isOpen ? <LeadForm key={session} initialPackage={initialPackage} initialRoom={initialRoom} locale={locale} onClose={close} /> : null}
       </Sheet>
     </LeadFormContext.Provider>
   );
