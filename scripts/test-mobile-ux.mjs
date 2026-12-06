@@ -49,14 +49,25 @@ try {
         for (const path of ["/", "/birthdays", "/kk/birthdays"]) {
           await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
           const metrics = await page.evaluate(() => {
-            const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+            const vw = document.documentElement.clientWidth;
+            const overflow = document.documentElement.scrollWidth - vw;
+            // Verify overflow-x: clip does not hide any real interactive/text content outside marquee/hidden elements
+            const clippedContent = [...document.querySelectorAll("a, button, input, select, textarea, h1, h2, h3")]
+              .filter((el) => {
+                if (el.closest(".animate-marquee") || el.closest("[aria-hidden='true']") || el.closest("dialog:not([open])")) return false;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) return false;
+                return r.right > vw + 2 || r.left < -2;
+              })
+              .map((el) => `${el.tagName}:${el.textContent?.trim().slice(0, 24)}`);
             const cmp = document.querySelector('[data-testid="comparison"]');
             const clipped = cmp
               ? [...cmp.querySelectorAll("th, td")].filter((el) => el.scrollWidth > el.clientWidth + 2).length
               : 0;
-            return { overflow, clipped };
+            return { overflow, clipped, clippedContent };
           });
           assert.ok(metrics.overflow <= 1, `[${name}] ${path} @${width}px overflow=${metrics.overflow}px`);
+          assert.deepEqual(metrics.clippedContent, [], `[${name}] ${path} @${width}px clipped content: ${JSON.stringify(metrics.clippedContent)}`);
           assert.equal(metrics.clipped, 0, `[${name}] ${path} @${width}px comparison table clipped cells=${metrics.clipped}`);
         }
       }
@@ -73,10 +84,20 @@ try {
       assert.ok(menuCta && menuCta.y + menuCta.height <= 569, `[${name}] mobile menu CTA clipped off-screen at 320x568`);
       await page.keyboard.press("Escape");
 
-      // 3. Kazakh footer has no Russian privacy leak & no "сопровождающий" leak
+      // 3. Kazakh footer has no Russian privacy leak & no "сопровождающий" leak; Kazakh LeadForm is fully localized
       const kkBody = await page.locator("body").innerText();
       assert.ok(!kkBody.includes("Политика конфиденциальности"), `[${name}] KK footer has RU privacy link`);
       assert.ok(!kkBody.includes("сопровождающий"), `[${name}] KK FAQ has RU word сопровождающий`);
+      await page.locator("main button:visible").first().click();
+      await page.locator("dialog.sheet[open]").waitFor({ state: "visible" });
+      const kkFormText = await page.locator("dialog.sheet[open]").innerText();
+      for (const expected of ["Мерекені брондау", "Атыңыз", "Қалаған күн", "Балалар саны", "Мереке пакеті", "Қалаған бөлме", "Өтінімді жіберу"]) {
+        assert.ok(kkFormText.includes(expected), `[${name}] KK lead form missing "${expected}"`);
+      }
+      for (const forbidden of ["Забронировать праздник", "Ваше имя", "Желаемая дата", "Отправить заявку", "Написать в WhatsApp"]) {
+        assert.ok(!kkFormText.includes(forbidden), `[${name}] KK lead form leaks Russian "${forbidden}"`);
+      }
+      await page.keyboard.press("Escape");
 
       // 4. Russian HAPPY card says "1 аниматор" (not "1 аниматора")
       await page.setViewportSize({ width: 390, height: 844 });

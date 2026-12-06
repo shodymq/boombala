@@ -121,6 +121,7 @@ const KK_FIELD_ERRORS: Partial<Record<keyof LeadFields, string>> = {
   consent: "Келісімді растаңыз",
   room: "Бөлмені тізімнен таңдаңыз",
   slot: "Уақытты тізімнен таңдаңыз",
+  preferredStartTime: "Уақытты тізімнен таңдаңыз",
   package: "Пакетті таңдаңыз",
 };
 
