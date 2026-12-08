@@ -1,11 +1,12 @@
-name: Site70 hotfix owner-review Linux artifact
+name: Site70 / exact F-10 isolated rollback rehearsal
 on:
   push:
     branches: [jarvis/site70-hotfix-linux-proof]
 permissions:
   contents: read
+  actions: read
 jobs:
-  verify:
+  rollback:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -17,74 +18,81 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4ce7afb1f944a3287d4b34f7855fe96091d55690
+          ref: 7c6e917b8411ec437fcb69c317fcf31ce507676a
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
-      - name: Clean site install and build
+          node-version: "24.22.3"
+      - uses: actions/download-artifact@v4
+        with:
+          name: boombala-site-only-4ce7afb1f944-owner-review
+          path: ${{ runner.temp }}/site70-f10-exact
+          run-id: 48095189391
+          github-token: ${{ github.token }}
+      - name: Stage authorized archive and rebuild #70 comparator from exact source
         run: |
           set -euo pipefail
           test "$(uname -m)" = x86_64
-          test "$(git rev-parse HEAD)" = 4ce7afb1f944a3287d4b34f7855fe96091d55690
+          test "$(git rev-parse HEAD)" = 7c6e917b8411ec437fcb69c317fcf31ce507676a
+          e="$RUNNER_TEMP/site70-rollback-evidence"
+          d="$RUNNER_TEMP/site70-rollback"
+          mkdir -p "$e" "$d/previous/site" "$d/next"
+          new="$RUNNER_TEMP/site70-f10-exact/boombala-site-4ce7afb1f944-linux-x64.tar.gz"
+          printf '%s  %s\n' a9a7b4700e21f6d65a08a852a0a0bef037df9bda7ad15fb2a751ee9235834fcd "$new" | sha256sum --check
+          tar -xzf "$new" -C "$d/next"
           npm ci --no-audit --no-fund
-          node <<'JS'
-          const {execa}=(()=>{const f=require('execa');return {execa:f}})()
-          const assert=require('node:assert/strict')
-          assert.equal(require('cross-spawn/package.json').version,'7.1.1')
-          execa(process.execPath,['-p','JSON.stringify("spawn-smoke")']).then(r=>{assert.equal(JSON.parse(r.stdout),'spawn-smoke');console.log('Normal execa child process smoke PASS')}).catch(e=>{console.error(e.message);process.exitCode=1})
-          JS
           npm run build
-      - name: Record production dependencies and audit
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/site70-evidence"
-          npm ls --omit=dev --all --json > "$RUNNER_TEMP/site70-evidence/tree.json"
-          rc=0
-          npm audit --omit=dev --json > "$RUNNER_TEMP/site70-evidence/audit.json" || rc=$?
-          printf '%s\n' "$rc" > "$RUNNER_TEMP/site70-evidence/audit-exit.txt"
-          node -e 'const a=require(process.argv[1]);if(!a.metadata?.vulnerabilities)process.exit(2);console.log(JSON.stringify(a.metadata.vulnerabilities))' "$RUNNER_TEMP/site70-evidence/audit.json"
-          test "$rc" -eq 0
           npm prune --omit=dev --no-audit --no-fund
-          node <<'JS'
-          const fs=require('node:fs'), a=require('node:assert/strict')
-          for(const [p,v] of Object.entries({'next':'16.4.6','sharp':'0.35.5','@vercel/oidc':'4.0.9','@vercel/cli-config':'0.4.0','zod':'4.6.7'})) a.equal(JSON.parse(fs.readFileSync('node_modules/'+p+'/package.json')).version,v)
-          const cli=fs.readFileSync('node_modules/@vercel/cli-config/dist/index.js','utf8');
-          a.match(cli,/major:\s*4,\s*minor:\s*6,\s*patch:\s*7/)
-          JS
-      - name: Hash archive and smoke its unpacked bytes
+          cp -R .next public node_modules package.json package-lock.json next.config.ts "$d/previous/site/"
+          rm -rf "$d/previous/site/.next/cache" "$d/previous/site/.next/dev"
+          mkdir -p "$d/previous/site/.next/cache"
+          printf '{"commit":"%s","built_at":"%s","node_build":"%s","platform":"Linux-x86_64","public_site_url":"%s","booking_calendar":"0","news":"0","site_profile":"kz-production","artifact_scope":"site-only","reconstructed_for_rollback_rehearsal":true}\n' "$(git rev-parse HEAD)" "$(date -u +%Y%m%dT%H%M%SZ)" "$(node -v)" "$NEXT_PUBLIC_SITE_URL" > "$d/previous/RELEASE.json"
+          tar -C "$d/previous" -czf "$d/rebuilt-7c6e917-comparator.tar.gz" RELEASE.json site
+          sha256sum "$d/rebuilt-7c6e917-comparator.tar.gz" | tee "$e/rebuilt-rollback-sha256.txt"
+          mkdir "$d/old-extracted"
+          tar -xzf "$d/rebuilt-7c6e917-comparator.tar.gz" -C "$d/old-extracted"
+          cp "$d/old-extracted/RELEASE.json" "$e/old-rebuilt-RELEASE.json"
+          cp "$d/next/RELEASE.json" "$e/new-exact-RELEASE.json"
+      - name: Exercise exact new release and restore #70 selector with cache and HTTP smoke
         run: |
           set -euo pipefail
-          src="$(mktemp -d)"
-          restored="$(mktemp -d)"
-          out="$RUNNER_TEMP/site70-evidence"
-          mkdir -p "$src/site"
-          cp -R .next public node_modules package.json package-lock.json next.config.ts "$src/site/"
-          rm -rf "$src/site/.next/cache" "$src/site/.next/dev"
-          mkdir -p "$src/site/.next/cache"
-          printf '{"commit":"%s","built_at":"%s","node_build":"%s","platform":"Linux-x86_64","public_site_url":"%s","booking_calendar":"0","news":"0","site_profile":"kz-production","artifact_scope":"site-only"}\n' "$(git rev-parse HEAD)" "$(date -u +%Y%m%dT%H%M%SZ)" "$(node -v)" "$NEXT_PUBLIC_SITE_URL" > "$src/RELEASE.json"
-          node -e 'const a=require(process.argv[1]);if(a.commit!=="4ce7afb1f944a3287d4b34f7855fe96091d55690"||a.platform!=="Linux-x86_64"||a.artifact_scope!=="site-only"||a.public_site_url!=="https://boombala.kz"||a.booking_calendar!=="0"||a.news!=="0"||a.site_profile!=="kz-production")process.exit(1)' "$src/RELEASE.json"
-          (cd "$src" && tar -czf "$out/boombala-site-4ce7afb1f944-linux-x64.tar.gz" RELEASE.json site)
-          (cd "$out" && sha256sum boombala-site-4ce7afb1f944-linux-x64.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
-          tar -xzf "$out/boombala-site-4ce7afb1f944-linux-x64.tar.gz" -C "$restored"
-          cmp "$src/RELEASE.json" "$restored/RELEASE.json"
-          cd "$restored"
-          NODE_ENV=production SITE_PROFILE=kz-production LEAD_PIPELINE=strict node "$restored/site/node_modules/next/dist/bin/next" start "$restored/site" -p 3498 -H 127.0.0.1 > "$out/smoke.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 25); do curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:3498/ >/dev/null && break; sleep 1; done
-          for path in / /birthdays /kk/birthdays; do
-            code="$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3498$path")"
-            printf '%s HTTP %s\n' "$path" "$code" | tee -a "$out/smoke-status.txt"
-            test "$code" = 200
-          done
-          cp RELEASE.json "$out/RELEASE.json"
-          cat RELEASE.json
-      - name: Preserve evidence (no publish or deploy)
-        if: always()
+          d="$RUNNER_TEMP/site70-rollback"
+          e="$RUNNER_TEMP/site70-rollback-evidence"
+          cd "$d"
+          test -d old-extracted/site/.next/cache -a -d next/site/.next/cache
+          chmod 0750 old-extracted/site/.next/cache next/site/.next/cache
+          test "$(stat -c '%a' old-extracted/site/.next/cache)" = 750
+          test "$(stat -c '%a' next/site/.next/cache)" = 750
+          node -e 'const a=require("./old-extracted/RELEASE.json"),b=require("./next/RELEASE.json");const as=require("node:assert/strict");as.equal(a.commit,"7c6e917b8411ec437fcb69c317fcf31ce507676a");as.equal(b.commit,"4ce7afb1f944a3287d4b34f7855fe96091d55690");for(let m of [a,b]){as.equal(m.platform,"Linux-x86_64");as.equal(m.site_profile,"kz-production");as.equal(m.artifact_scope,"site-only");as.equal(m.public_site_url,"https://boombala.kz");as.equal(m.booking_calendar,"0");as.equal(m.news,"0");}'
+          pid=""
+          stop() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""; fi; }
+          trap stop EXIT
+          set_slot() {
+            test "$1" = "$d/old-extracted/site" || test "$1" = "$d/next/site"
+            ln -s "$1" "$d/site.pending"
+            mv -Tf "$d/site.pending" "$d/site"
+            test "$(readlink -f "$d/site")" = "$1"
+            test "$(stat -c '%a' "$d/site/.next/cache")" = 750
+          }
+          start_and_smoke() {
+            label="$1"
+            NODE_ENV=production SITE_PROFILE=kz-production LEAD_PIPELINE=strict node "$d/site/node_modules/next/dist/bin/next" start "$d/site" -H 127.0.0.1 -p 3498 > "$e/$label-server.log" 2>&1 &
+            pid=$!
+            for _ in $(seq 1 30); do kill -0 "$pid"; curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:3498/ >/dev/null 2>&1 && break; sleep 1; done
+            for path in / /birthdays /kk/birthdays; do
+              code="$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3498$path")"
+              printf '%s %s HTTP %s\n' "$label" "$path" "$code" | tee -a "$e/route-status.txt"
+              test "$code" = 200
+            done
+            stop
+          }
+          set_slot "$d/old-extracted/site"; start_and_smoke before
+          set_slot "$d/next/site"; start_and_smoke new
+          set_slot "$d/old-extracted/site"; start_and_smoke restored
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: boombala-site-only-4ce7afb1f944-owner-review
-          path: ${{ runner.temp }}/site70-evidence/
+          name: site70-f10-rollback-evidence
+          path: ${{ runner.temp }}/site70-rollback-evidence/
           retention-days: 14
           if-no-files-found: warn
