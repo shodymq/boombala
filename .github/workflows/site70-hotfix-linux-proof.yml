@@ -27,10 +27,11 @@ jobs:
           printf '%s  package-lock.json\n' "$lock" | sha256sum -c
           npm ls --omit=dev --all --json > "$RUNNER_TEMP/old-tree.json"
           node <<'JS'
-          const a=require('node:assert/strict');
-          a.equal(require('next/package.json').version,'16.3.8');
-          a.equal(require('sharp/package.json').version,'0.35.5');
-          a.equal(require('@next/swc-linux-x64-gnu/package.json').version,'16.3.8');
+          const a=require('node:assert/strict'), fs=require('node:fs');
+          const version=(p)=>JSON.parse(fs.readFileSync('node_modules/'+p+'/package.json')).version;
+          a.equal(version('next'),'16.3.8');
+          a.equal(version('sharp'),'0.35.5');
+          a.equal(version('@next/swc-linux-x64-gnu'),'16.3.8');
           a.equal(typeof require('@next/swc-linux-x64-gnu').transformSync,'function');
           a.notEqual(require('sharp').versions.sharp,undefined);
           JS
