@@ -1,4 +1,4 @@
-name: Site70 hotfix isolated Linux verification
+name: Site70 hotfix owner-review Linux artifact
 on:
   push:
     branches: [jarvis/site70-hotfix-linux-proof]
@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_SITE_URL: https://site-fixture.invalid
+      NEXT_PUBLIC_SITE_URL: https://boombala.kz
       NEXT_PUBLIC_SITE_PROFILE: kz-production
       NEXT_PUBLIC_BOOKING_CALENDAR: "0"
       NEXT_PUBLIC_NEWS: "0"
@@ -62,10 +62,11 @@ jobs:
           cp -R .next public node_modules package.json package-lock.json next.config.ts "$src/site/"
           rm -rf "$src/site/.next/cache" "$src/site/.next/dev"
           mkdir -p "$src/site/.next/cache"
-          printf '{"commit":"%s","platform":"Linux-x86_64","profile":"site-only-synthetic-proof","deployable":false}\n' "$(git rev-parse HEAD)" > "$src/RELEASE.json"
-          (cd "$src" && tar -czf "$out/site70-hotfix-linux-x64-synthetic.tar.gz" RELEASE.json site)
-          (cd "$out" && sha256sum site70-hotfix-linux-x64-synthetic.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
-          tar -xzf "$out/site70-hotfix-linux-x64-synthetic.tar.gz" -C "$restored"
+          printf '{"commit":"%s","built_at":"%s","node_build":"%s","platform":"Linux-x86_64","public_site_url":"%s","booking_calendar":"0","news":"0","site_profile":"kz-production","artifact_scope":"site-only"}\n' "$(git rev-parse HEAD)" "$(date -u +%Y%m%dT%H%M%SZ)" "$(node -v)" "$NEXT_PUBLIC_SITE_URL" > "$src/RELEASE.json"
+          node -e 'const a=require(process.argv[1]);if(a.commit!=="4ce7afb1f944a3287d4b34f7855fe96091d55690"||a.platform!=="Linux-x86_64"||a.artifact_scope!=="site-only"||a.public_site_url!=="https://boombala.kz"||a.booking_calendar!=="0"||a.news!=="0"||a.site_profile!=="kz-production")process.exit(1)' "$src/RELEASE.json"
+          (cd "$src" && tar -czf "$out/boombala-site-4ce7afb1f944-linux-x64.tar.gz" RELEASE.json site)
+          (cd "$out" && sha256sum boombala-site-4ce7afb1f944-linux-x64.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
+          tar -xzf "$out/boombala-site-4ce7afb1f944-linux-x64.tar.gz" -C "$restored"
           cmp "$src/RELEASE.json" "$restored/RELEASE.json"
           cd "$restored"
           NODE_ENV=production SITE_PROFILE=kz-production LEAD_PIPELINE=strict node "$restored/site/node_modules/next/dist/bin/next" start "$restored/site" -p 3498 -H 127.0.0.1 > "$out/smoke.log" 2>&1 &
@@ -78,11 +79,12 @@ jobs:
             test "$code" = 200
           done
           cp RELEASE.json "$out/RELEASE.json"
+          cat RELEASE.json
       - name: Preserve evidence (no publish or deploy)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: site70-hotfix-linux-proof
+          name: boombala-site-only-4ce7afb1f944-owner-review
           path: ${{ runner.temp }}/site70-evidence/
-          retention-days: 4
+          retention-days: 14
           if-no-files-found: warn
