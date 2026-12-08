@@ -1,19 +1,88 @@
-name: Exact cross-spawn registry metadata for site70
+name: Site70 hotfix isolated Linux verification
 on:
   push:
     branches: [jarvis/site70-hotfix-linux-proof]
 permissions:
   contents: read
 jobs:
-  metadata:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: https://site-fixture.invalid
+      NEXT_PUBLIC_SITE_PROFILE: kz-production
+      NEXT_PUBLIC_BOOKING_CALENDAR: "0"
+      NEXT_PUBLIC_NEWS: "0"
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4ce7afb1f944a3287d4b34f7855fe96091d55690
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Print public package metadata without installing
+      - name: Clean site install and build
         run: |
           set -euo pipefail
-          npm view cross-spawn@7.1.1 --json --registry https://registry.npmjs.org/ > "$RUNNER_TEMP/cross-spawn.json"
-          node -e 'const a=require(process.argv[1]);if(a.version!=="7.1.1")process.exit(1);console.log("VERIFIED_NPM_METADATA "+JSON.stringify({version:a.version,resolved:a.dist.tarball,integrity:a.dist.integrity,engines:a.engines,dependencies:a.dependencies}))' "$RUNNER_TEMP/cross-spawn.json"
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse HEAD)" = 4ce7afb1f944a3287d4b34f7855fe96091d55690
+          npm ci --no-audit --no-fund
+          node <<'JS'
+          const {execa}=(()=>{const f=require('execa');return {execa:f}})()
+          const assert=require('node:assert/strict')
+          assert.equal(require('cross-spawn/package.json').version,'7.1.1')
+          execa(process.execPath,['-p','JSON.stringify("spawn-smoke")']).then(r=>{assert.equal(JSON.parse(r.stdout),'spawn-smoke');console.log('Normal execa child process smoke PASS')}).catch(e=>{console.error(e.message);process.exitCode=1})
+          JS
+          npm run build
+      - name: Record production dependencies and audit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site70-evidence"
+          npm ls --omit=dev --all --json > "$RUNNER_TEMP/site70-evidence/tree.json"
+          rc=0
+          npm audit --omit=dev --json > "$RUNNER_TEMP/site70-evidence/audit.json" || rc=$?
+          printf '%s\n' "$rc" > "$RUNNER_TEMP/site70-evidence/audit-exit.txt"
+          node -e 'const a=require(process.argv[1]);if(!a.metadata?.vulnerabilities)process.exit(2);console.log(JSON.stringify(a.metadata.vulnerabilities))' "$RUNNER_TEMP/site70-evidence/audit.json"
+          test "$rc" -eq 0
+          npm prune --omit=dev --no-audit --no-fund
+          node <<'JS'
+          const fs=require('node:fs'), a=require('node:assert/strict')
+          for(const [p,v] of Object.entries({'next':'16.4.6','sharp':'0.35.5','@vercel/oidc':'4.0.9','@vercel/cli-config':'0.4.0','zod':'4.6.7'})) a.equal(JSON.parse(fs.readFileSync('node_modules/'+p+'/package.json')).version,v)
+          const cli=fs.readFileSync('node_modules/@vercel/cli-config/dist/index.js','utf8');
+          a.match(cli,/major:\s*4,\s*minor:\s*6,\s*patch:\s*7/)
+          JS
+      - name: Hash archive and smoke its unpacked bytes
+        run: |
+          set -euo pipefail
+          src="$(mktemp -d)"
+          restored="$(mktemp -d)"
+          out="$RUNNER_TEMP/site70-evidence"
+          mkdir -p "$src/site"
+          cp -R .next public node_modules package.json package-lock.json next.config.ts "$src/site/"
+          rm -rf "$src/site/.next/cache" "$src/site/.next/dev"
+          mkdir -p "$src/site/.next/cache"
+          printf '{"commit":"%s","platform":"Linux-x86_64","profile":"site-only-synthetic-proof","deployable":false}\n' "$(git rev-parse HEAD)" > "$src/RELEASE.json"
+          (cd "$src" && tar -czf "$out/site70-hotfix-linux-x64-synthetic.tar.gz" RELEASE.json site)
+          (cd "$out" && sha256sum site70-hotfix-linux-x64-synthetic.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
+          tar -xzf "$out/site70-hotfix-linux-x64-synthetic.tar.gz" -C "$restored"
+          cmp "$src/RELEASE.json" "$restored/RELEASE.json"
+          cd "$restored"
+          NODE_ENV=production SITE_PROFILE=kz-production LEAD_PIPELINE=strict node "$restored/site/node_modules/next/dist/bin/next" start "$restored/site" -p 3498 -H 127.0.0.1 > "$out/smoke.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 25); do curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:3498/ >/dev/null && break; sleep 1; done
+          for path in / /birthdays /kk/birthdays; do
+            code="$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3498$path")"
+            printf '%s HTTP %s\n' "$path" "$code" | tee -a "$out/smoke-status.txt"
+            test "$code" = 200
+          done
+          cp RELEASE.json "$out/RELEASE.json"
+      - name: Preserve evidence (no publish or deploy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site70-hotfix-linux-proof
+          path: ${{ runner.temp }}/site70-evidence/
+          retention-days: 4
+          if-no-files-found: warn
