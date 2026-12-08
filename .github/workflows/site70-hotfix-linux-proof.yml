@@ -1,20 +1,13 @@
-name: Site70 / exact F-10 isolated rollback rehearsal
+name: Site70 original lock runtime dependencies for private rollback
 on:
   push:
     branches: [jarvis/site70-hotfix-linux-proof]
 permissions:
   contents: read
-  actions: read
 jobs:
-  rollback:
+  old-runtime-deps:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_SITE_URL: https://boombala.kz
-      NEXT_PUBLIC_SITE_PROFILE: kz-production
-      NEXT_PUBLIC_BOOKING_CALENDAR: "0"
-      NEXT_PUBLIC_NEWS: "0"
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,76 +16,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.22.3"
-      - uses: actions/download-artifact@v4
-        with:
-          name: boombala-site-only-4ce7afb1f944-owner-review
-          path: ${{ runner.temp }}/site70-f10-exact
-          run-id: 48095189391
-          github-token: ${{ github.token }}
-      - name: Stage authorized archive and rebuild #70 comparator from exact source
+      - name: Exact lock installed as Linux x64 runtime graph only
         run: |
           set -euo pipefail
           test "$(uname -m)" = x86_64
           test "$(git rev-parse HEAD)" = 7c6e917b8411ec437fcb69c317fcf31ce507676a
-          e="$RUNNER_TEMP/site70-rollback-evidence"
-          d="$RUNNER_TEMP/site70-rollback"
-          mkdir -p "$e" "$d/previous/site" "$d/next"
-          new="$RUNNER_TEMP/site70-f10-exact/boombala-site-4ce7afb1f944-linux-x64.tar.gz"
-          printf '%s  %s\n' a9a7b4700e21f6d65a08a852a0a0bef037df9bda7ad15fb2a751ee9235834fcd "$new" | sha256sum --check
-          tar -xzf "$new" -C "$d/next"
-          npm ci --no-audit --no-fund
-          npm run build
-          npm prune --omit=dev --no-audit --no-fund
-          cp -R .next public node_modules package.json package-lock.json next.config.ts "$d/previous/site/"
-          rm -rf "$d/previous/site/.next/cache" "$d/previous/site/.next/dev"
-          mkdir -p "$d/previous/site/.next/cache"
-          printf '{"commit":"%s","built_at":"%s","node_build":"%s","platform":"Linux-x86_64","public_site_url":"%s","booking_calendar":"0","news":"0","site_profile":"kz-production","artifact_scope":"site-only","reconstructed_for_rollback_rehearsal":true}\n' "$(git rev-parse HEAD)" "$(date -u +%Y%m%dT%H%M%SZ)" "$(node -v)" "$NEXT_PUBLIC_SITE_URL" > "$d/previous/RELEASE.json"
-          tar -C "$d/previous" -czf "$d/rebuilt-7c6e917-comparator.tar.gz" RELEASE.json site
-          sha256sum "$d/rebuilt-7c6e917-comparator.tar.gz" | tee "$e/rebuilt-rollback-sha256.txt"
-          mkdir "$d/old-extracted"
-          tar -xzf "$d/rebuilt-7c6e917-comparator.tar.gz" -C "$d/old-extracted"
-          cp "$d/old-extracted/RELEASE.json" "$e/old-rebuilt-RELEASE.json"
-          cp "$d/next/RELEASE.json" "$e/new-exact-RELEASE.json"
-      - name: Exercise exact new release and restore #70 selector with cache and HTTP smoke
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/site70-rollback"
-          e="$RUNNER_TEMP/site70-rollback-evidence"
-          cd "$d"
-          test -d old-extracted/site/.next/cache -a -d next/site/.next/cache
-          chmod 0750 old-extracted/site/.next/cache next/site/.next/cache
-          test "$(stat -c '%a' old-extracted/site/.next/cache)" = 750
-          test "$(stat -c '%a' next/site/.next/cache)" = 750
-          node -e 'const a=require("./old-extracted/RELEASE.json"),b=require("./next/RELEASE.json");const as=require("node:assert/strict");as.equal(a.commit,"7c6e917b8411ec437fcb69c317fcf31ce507676a");as.equal(b.commit,"4ce7afb1f944a3287d4b34f7855fe96091d55690");for(let m of [a,b]){as.equal(m.platform,"Linux-x86_64");as.equal(m.site_profile,"kz-production");as.equal(m.artifact_scope,"site-only");as.equal(m.public_site_url,"https://boombala.kz");as.equal(m.booking_calendar,"0");as.equal(m.news,"0");}'
-          pid=""
-          stop() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""; fi; }
-          trap stop EXIT
-          set_slot() {
-            test "$1" = "$d/old-extracted/site" || test "$1" = "$d/next/site"
-            ln -s "$1" "$d/site.pending"
-            mv -Tf "$d/site.pending" "$d/site"
-            test "$(readlink -f "$d/site")" = "$1"
-            test "$(stat -c '%a' "$d/site/.next/cache")" = 750
-          }
-          start_and_smoke() {
-            label="$1"
-            NODE_ENV=production SITE_PROFILE=kz-production LEAD_PIPELINE=strict node "$d/site/node_modules/next/dist/bin/next" start "$d/site" -H 127.0.0.1 -p 3498 > "$e/$label-server.log" 2>&1 &
-            pid=$!
-            for _ in $(seq 1 30); do kill -0 "$pid"; curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:3498/ >/dev/null 2>&1 && break; sleep 1; done
-            for path in / /birthdays /kk/birthdays; do
-              code="$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3498$path")"
-              printf '%s %s HTTP %s\n' "$label" "$path" "$code" | tee -a "$e/route-status.txt"
-              test "$code" = 200
-            done
-            stop
-          }
-          set_slot "$d/old-extracted/site"; start_and_smoke before
-          set_slot "$d/next/site"; start_and_smoke new
-          set_slot "$d/old-extracted/site"; start_and_smoke restored
-      - if: always()
-        uses: actions/upload-artifact@v4
+          lock=ffd51a722a5107eb4b8e95e1275e3560cdce2b1e35050e0e8a280d2f2971899b
+          printf '%s  package-lock.json\n' "$lock" | sha256sum -c
+          npm ci --omit=dev --no-audit --no-fund
+          printf '%s  package-lock.json\n' "$lock" | sha256sum -c
+          npm ls --omit=dev --all --json > "$RUNNER_TEMP/old-tree.json"
+          node <<'JS'
+          const a=require('node:assert/strict');
+          a.equal(require('next/package.json').version,'16.3.8');
+          a.equal(require('sharp/package.json').version,'0.35.5');
+          a.equal(require('@next/swc-linux-x64-gnu/package.json').version,'16.3.8');
+          a.equal(typeof require('@next/swc-linux-x64-gnu').transformSync,'function');
+          a.notEqual(require('sharp').versions.sharp,undefined);
+          JS
+          out="$RUNNER_TEMP/old-runtime-deps"
+          mkdir -p "$out"
+          mv "$RUNNER_TEMP/old-tree.json" "$out/"
+          tar -czf "$out/site70-7c6e917-runtime-deps-linux-x64.tar.gz" node_modules
+          (cd "$out"; sha256sum site70-7c6e917-runtime-deps-linux-x64.tar.gz | tee SHA256SUMS)
+          printf '{"source":"%s","lock_sha256":"%s","node":"%s","os_arch":"Linux-x86_64","next":"16.3.8","sharp":"0.35.5","scope":"dependencies-only; not a release"}\n' "$(git rev-parse HEAD)" "$lock" "$(node -v)" > "$out/DEPS.json"
+      - uses: actions/upload-artifact@v4
         with:
-          name: site70-f10-rollback-evidence
-          path: ${{ runner.temp }}/site70-rollback-evidence/
-          retention-days: 14
-          if-no-files-found: warn
+          name: site70-7c6e917-runtime-deps-linux-x64
+          path: ${{ runner.temp }}/old-runtime-deps/
+          retention-days: 2
+          if-no-files-found: error
