@@ -1,3 +1,4 @@
+import { sameOriginHost } from "../../../core/origin.ts";
 import { ForbiddenError, ValidationError } from "../../../core/errors.ts";
 import { MAX_UPLOAD_BYTES } from "../../../core/images.ts";
 import { addImage } from "../../../core/news.ts";
@@ -17,7 +18,7 @@ const back = (request: Request, query: string) => new Response(null, { status: 3
 /** Image upload from the admin form. Same-origin POST, staff session with news permission, 4 MB cap, re-encoded server side. */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || new URL(origin).host !== request.headers.get("host")) return new Response(null, { status: 403 });
+  if (!sameOriginHost(origin, request.headers.get("host"))) return new Response(null, { status: 403 });
   const session = await getSession();
   if (!session) return new Response(null, { status: 401 });
   if (!can(session.user.role, "news.manage")) return new Response(null, { status: 403 });
