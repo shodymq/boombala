@@ -1,3 +1,4 @@
+import { sameOriginHost } from "../../../core/origin.ts";
 import { ForbiddenError, ValidationError } from "../../../core/errors.ts";
 import { exportContacts, type ExportFormat } from "../../../core/export.ts";
 import { canExport } from "../../../core/rbac.ts";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || new URL(origin).host !== request.headers.get("host")) return json({ ok: false, error: "origin" }, 403);
+  if (!sameOriginHost(origin, request.headers.get("host"))) return json({ ok: false, error: "origin" }, 403);
   const session = await getSession();
   if (!session) return json({ ok: false, error: "unauthorized" }, 401);
   const user = session.user;
