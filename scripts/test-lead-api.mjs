@@ -15,6 +15,8 @@ import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error("Refusing to run against a non-local server: " + BASE);
+// Test dates are relative to today: the API (correctly) refuses past dates, so fixed calendar dates rot.
+const future = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 const NAME = "ТЕСТ — НЕ ОБРАБАТЫВАТЬ";
 
 const received = [];
@@ -37,7 +39,7 @@ const mock = http.createServer((req, res) => {
 });
 await new Promise((r) => mock.listen(4010, r));
 
-const base = { name: NAME, phone: "+77071234567", date: "2026-12-05", package: "wow-party", consent: true, children: "8", page: "/birthdays" };
+const base = { name: NAME, phone: "+77071234567", date: future(5), package: "wow-party", consent: true, children: "8", page: "/birthdays" };
 let n = 0;
 const RUNIP = `192.0.2.${1 + Math.floor(Math.random() * 250)}`; // own IP per run, so the per-IP limit never leaks between runs
 const RUN = Math.floor(Math.random() * 8000000); // random per run: re-running within 90 s must not hit the duplicate guard
@@ -67,7 +69,7 @@ await check("A. WOW PARTY + Roblox Room -> message has package, room, phone, dat
   assert.equal(line(t, "Пакет:"), "WOW PARTY");
   assert.equal(line(t, "Предпочитаемая комната:"), "Roblox Room");
   assert.match(line(t, "Телефон:"), /^\+7 707 \d{3} \d{2} \d{2}$/);
-  assert.equal(line(t, "Дата:"), "05.12.2026");
+  assert.equal(line(t, "Дата:"), base.date.split("-").reverse().join("."));
   assert.equal(line(t, "Детей:"), "8");
   assert.equal(line(t, "Имя:"), NAME);
   assert.ok(t.includes("Согласие на обработку данных: да"));
@@ -88,7 +90,7 @@ await check("C. no room (empty and absent) -> sent, room line is a dash; old cli
 });
 
 await check("D. the same room with a different package -> each lead keeps its own room and package", async (r, b) => {
-  await post({ package: "wow-party", room: "ice-room", date: "2026-12-06" }); await post({ package: "boom-party", room: "ice-room", date: "2026-12-07" });
+  await post({ package: "wow-party", room: "ice-room", date: future(6) }); await post({ package: "boom-party", room: "ice-room", date: future(7) });
   assert.equal(r.length, b + 2);
   assert.deepEqual([line(r[b], "Пакет:"), line(r[b], "Предпочитаемая комната:")], ["WOW PARTY", "Ice Room"]);
   assert.deepEqual([line(r[b + 1], "Пакет:"), line(r[b + 1], "Предпочитаемая комната:")], ["BOOM PARTY", "Ice Room"]);
@@ -132,7 +134,7 @@ await check("foreign Origin -> 403, nothing sent", async (r, b) => {
 });
 
 await check("double submit of the same lead within seconds -> one Telegram message", async (r, b) => {
-  const fixed = { phone: `+7707999${String(RUN).slice(-4)}`, date: "2026-12-20", package: "magic-party", room: "magic-room" };
+  const fixed = { phone: `+7707999${String(RUN).slice(-4)}`, date: future(20), package: "magic-party", room: "magic-room" };
   const first = await fetch(BASE + "/api/lead", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": RUNIP }, body: JSON.stringify({ ...base, ...fixed }) });
   const second = await fetch(BASE + "/api/lead", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": RUNIP }, body: JSON.stringify({ ...base, ...fixed }) });
   const j2 = await second.json(); await new Promise((r) => setTimeout(r, 150));
@@ -141,7 +143,7 @@ await check("double submit of the same lead within seconds -> one Telegram messa
 });
 
 await check("G. delivery failed -> the parent's retry of the SAME lead is delivered (not swallowed as a duplicate)", async (r, b) => {
-  const same = { phone: `+7707888${String(RUN).slice(-4)}`, date: "2026-12-21", package: "wow-party", room: "ice-room" };
+  const same = { phone: `+7707888${String(RUN).slice(-4)}`, date: future(21), package: "wow-party", room: "ice-room" };
   const failed = await post({ ...same, name: `${NAME} FAIL-TELEGRAM` });
   assert.equal(failed.status, 502);
   const retry = await post({ ...same });
@@ -151,7 +153,7 @@ await check("G. delivery failed -> the parent's retry of the SAME lead is delive
 });
 
 await check("H. two identical submissions at the same moment -> one message, both answered ok", async (r, b) => {
-  const same = { ...base, phone: `+7707889${String(RUN).slice(-4)}`, date: "2026-12-22", package: "boom-party", room: "magic-room" };
+  const same = { ...base, phone: `+7707889${String(RUN).slice(-4)}`, date: future(22), package: "boom-party", room: "magic-room" };
   const go = () => fetch(BASE + "/api/lead", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": RUNIP }, body: JSON.stringify(same) });
   const [x, y] = await Promise.all([go(), go()]); await new Promise((r) => setTimeout(r, 200));
   assert.equal(x.status, 200); assert.equal(y.status, 200);
@@ -167,7 +169,7 @@ await check("I. invalid and undeliverable submissions do not use up the visitor'
 });
 
 await check("J. Telegram timeout (no answer) -> 502 within ~20 s, then the retry of the same lead is delivered", async (r, b) => {
-  const same = { phone: `+7707887${String(RUN).slice(-4)}`, date: "2026-12-23", package: "magic-party", room: "rapunzel-room" };
+  const same = { phone: `+7707887${String(RUN).slice(-4)}`, date: future(23), package: "magic-party", room: "rapunzel-room" };
   const t0 = Date.now();
   const hung = await post({ ...same, name: `${NAME} HANG-TELEGRAM` });
   const took = (Date.now() - t0) / 1000;
